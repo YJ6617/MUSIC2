@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹 리듬 게임 (커스텀 키 & BGM 탑재 버전)</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b0f19;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Malgun Gothic', sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-size: 24px;
+            color: #f8fafc;
+        }
+
+        .info {
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #94a3b8;
+            background-color: #1e293b;
+            padding: 6px 16px;
+            border-radius: 20px;
+        }
+
+        .game-container {
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 3px solid #334155;
+        }
+
+        canvas {
+            display: block;
+            background-color: #111827;
+        }
+
+        /* 메뉴 및 결과창 공통 오버레이 스타일 */
+        .menu-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(15, 23, 42, 0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            overflow-y: auto;
+            padding: 20px 0;
+            box-sizing: border-box;
+        }
+
+        .menu-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #f8fafc;
+        }
+
+        .menu-subtitle {
+            font-size: 14px;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        .setting-section {
+            background-color: #1e293b;
+            padding: 15px;
+            border-radius: 8px;
+            width: 340px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+
+        .input-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .input-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .input-row label {
+            font-size: 13px;
+            color: #cbd5e1;
+        }
+
+        .input-row input, .input-row select {
+            background-color: #0f172a;
+            border: 1px solid #475569;
+            color: white;
+            padding: 6px 10px;
+            border-radius: 4px;
+            width: 180px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 340px;
+        }
+
+        .menu-btn {
+            width: 150px;
+            padding: 10px 0;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            border: 2px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .menu-btn:hover {
+            transform: scale(1.03);
+        }
+
+        /* 난이도 버튼 */
+        .btn-easy { background-color: #10b981; }
+        .btn-normal { background-color: #3b82f6; }
+        .btn-hard { background-color: #f59e0b; }
+        .btn-extreme { background-color: #ef4444; background-image: linear-gradient(45deg, #ef4444, #7f1d1d); }
+        .btn-select { background-color: #475569; }
+
+        /* 결과창 상세 정보 레이아웃 */
+        .result-box {
+            width: 320px;
+            background-color: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 16px;
+        }
+
+        .rank-highlight {
+            font-size: 72px;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>웹 건반 리듬 게임</h1>
+    <div id="topInfo" class="info">커스텀 설정을 마치고 난이도를 선택해 시작하세요!</div>
+
+    <div class="game-container">
+        <div id="startMenu" class="menu-overlay">
+            <div class="menu-title">게임 커스텀 설정</div>
+            
+            <div class="menu-subtitle">1. 음악 사운드 설정</div>
+            <div class="setting-section">
+                <div class="input-row">
+                    <label for="bgmSource">음악 선택</label>
+                    <select id="bgmSource" onchange="toggleBgmInputType()">
+                        <option value="url">기본 제공 음악 (URL)</option>
+                        <option value="file">내 컴퓨터 파일 업로드</option>
+                    </select>
+                </div>
+                <div class="input-row" id="urlInputRow">
+                    <label for="bgmUrl">음악 URL</label>
+                    <input type="text" id="bgmUrl" value="https://actions.google.com/sounds/v1/science_fiction/alien_breath.ogg" placeholder="https://...">
+                </div>
+                <div class="input-row" id="fileInputRow" style="display: none;">
+                    <label for="bgmFile">파일 선택</label>
+                    <input type="file" id="bgmFile" accept="audio/*">
+                </div>
+            </div>
+
+            <div class="menu-subtitle">2. 건반 개수 및 키 직접 지정</div>
+            <div class="setting-section">
+                <div class="input-row">
+                    <label for="customLaneCount">총 건반 수</label>
+                    <input type="number" id="customLaneCount" value="4" min="1" max="10" onchange="syncKeyInputPlaceholder()">
+                </div>
+                <div class="input-row">
+                    <label id="keyLabel" for="customKeys">지정 핫키 (쉼표 구분)</label>
+                    <input type="text" id="customKeys" value="d, f, j, k" placeholder="예: d, f, j, k">
+                </div>
+            </div>
+
+            <div class="menu-subtitle">3. 난이도 선택 및 플레이</div>
+            <div class="btn-group">
+                <button class="menu-btn btn-easy" onclick="startGame('EASY')">쉬움</button>
+                <button class="menu-btn btn-normal" onclick="startGame('NORMAL')">보통</button>
+                <button class="menu-btn btn-hard" onclick="startGame('HARD')">어려움</button>
+                <button class="menu-btn btn-extreme" onclick="startGame('EXTREME')">💀익스트림</button>
+            </div>
+        </div>
+
+        <div id="resultScreen" class="menu-overlay" style="display: none;">
+            <div id="resultTitle" class="menu-title" style="color: #38bdf8; margin-bottom: 5px;">STAGE CLEAR</div>
+            <div id="resultRank" class="rank-highlight">S</div>
+            
+            <div class="result-box">
+                <div class="result-row" style="font-weight: bold; border-bottom: 1px solid #475569; padding-bottom: 5px; margin-bottom: 10px;">
+                    <span>총 점수</span>
+                    <span id="resScore" style="color: #facc15;">0</span>
+                </div>
+                <div class="result-row" style="color: #4ade80;"><span>Perfect</span> <span id="resPerf">0 (0%)</span></div>
+                <div class="result-row" style="color: #60a5fa;"><span>Great</span> <span id="resGreat">0 (0%)</span></div>
+                <div class="result-row" style="color: #facc15;"><span>Good</span> <span id="resGood">0 (0%)</span></div>
+                <div class="result-row" style="color: #f87171;"><span>Bad</span> <span id="resBad">0 (0%)</span></div>
+                <div class="result-row" style="color: #94a3b8;"><span>Miss</span> <span id="resMiss">0 (0%)</span></div>
+                <div class="result-row" style="margin-top: 10px; border-top: 1px solid #475569; padding-top: 5px; font-size: 14px; color: #94a3b8;">
+                    <span>최대 콤보</span> <span id="resMaxCombo">0</span>
+                </div>
+            </div>
+            <button class="menu-btn btn-select" style="width:200px;" onclick="showMenu()">메인으로</button>
+        </div>
+
+        <canvas id="gameCanvas" width="560" height="600"></canvas>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const topInfo = document.getElementById('topInfo');
+
+    // --- 오디오 핸들러 시스템 ---
+    let bgm = new Audio();
+
+    // --- 고정 게임 스펙 ---
+    const LANE_WIDTH = 70; 
+    const JUDGMENT_LINE_Y = 520; 
+    const NOTE_HEIGHT = 20;
+    const MAX_HP = 100;
+    const TOTAL_NOTES = 300; 
+
+    // 한글 키보드 상태 대응용 매핑 사전 (기존 로직 보존 확장)
+    const KOR_KEY_MAP = {
+        'a':'ㅁ', 'b':'ㅠ', 'c':'ㅊ', 'd':'ㅇ', 'e':'ㄷ', 'f':'ㄹ', 'g':'ㅎ', 'h':'ㅗ',
+        'i':'ㅑ', 'j':'ㅓ', 'k':'ㅏ', 'l':'ㅣ', 'm':'ㅡ', 'n':'ㅜ', 'o':'ㅐ', 'p':'ㅔ',
+        'q':'ㅂ', 'r':'ㄱ', 's':'ㄴ', 't':'ㅅ', 'u':'ㅕ', 'v':'ㅍ', 'w':'ㅈ', 'x':'ㅌ',
+        'y':'ㅛ', 'z':'ㅋ'
+    };
+
+    // 무작위 노트 채색용 마스터 팔레트
+    const COLOR_PALETTE = ['#3b82f6', '#10b981', '#ec4899', '#f59e0b', '#a78bfa', '#14b8a6', '#f43f5e', '#06b6d4'];
+
+    // --- 엔진 가변 데이터 시스템 ---
+    let laneCount = 4;
+    let noteSpeed = 8;       
+    let spawnInterval = 38;  
+
+    let keyMap = {};
+    let keyColors = [];
+    let laneXOffsets = [];
+    let startX = 40; 
+    let activeKeyLabels = "";
+
+    // --- 게임 상태 관리 변수 ---
+    let gameState = 'MENU'; 
+    let score = 0; let combo = 0; let maxCombo = 0; let hp = MAX_HP;
+    let spawnedNotesCount = 0; let processedNotesCount = 0;
+    let stats = { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 };
+
+    let lastJudgment = ""; let judgmentColor = "#fff"; let judgmentTimer = 0; 
+    let notes = [];
+    let keyStates = []; let hitEffects = []; 
+    let spawnTimer = 0; let animationFrameId = null;
+
+    // 초기 화면 세팅 유도
+    syncKeyInputPlaceholder();
+
+    // UI: 라디오 토글 핸들러 (BGM 불러오기 방식 설정)
+    function toggleBgmInputType() {
+        const type = document.getElementById('bgmSource').value;
+        document.getElementById('urlInputRow').style.display = type === 'url' ? 'flex' : 'none';
+        document.getElementById('fileInputRow').style.display = type === 'file' ? 'flex' : 'none';
+    }
+
+    // UI: 건반 수 조절에 맞춤 가이드 변경 안내
+    function syncKeyInputPlaceholder() {
+        const count = parseInt(document.getElementById('customLaneCount').value) || 4;
+        const alphabet = ['d','f','j','k','s','l','a','g','h','e'];
+        const suggested = alphabet.slice(0, count).join(', ');
+        document.getElementById('customKeys').placeholder = `예: ${suggested}`;
+    }
+
+    // --- 핵심 로직: 동적 커스텀 엔진 빌더 ---
+    function buildCustomEngine() {
+        // 1. 유저 설정 입력값 파싱
+        laneCount = parseInt(document.getElementById('customLaneCount').value) || 4;
+        if (laneCount < 1) laneCount = 1;
+        
+        let rawKeys = document.getElementById('customKeys').value;
+        // 쉼표 단위 배열 분리 및 공백 제거
+        let parsedKeys = rawKeys.split(',').map(k => k.trim().toLowerCase()).filter(k => k !== "");
+
+        // 만약 입력된 키 개수가 설정된 건반 개수보다 부족할 경우 자동 패딩 처리
+        const defaultSet = ['d','f','j','k','s','l','a','g','h','e'];
+        for (let i = 0; i < laneCount; i++) {
+            if (!parsedKeys[i]) {
+                parsedKeys.push(defaultSet[i % defaultSet.length]);
+            }
+        }
+        // 최종 라인 수만큼 제한 조절
+        parsedKeys = parsedKeys.slice(0, laneCount);
+
+        // 2. 캔버스 해상도 조절 동적 할당
+        canvas.width = (laneCount * LANE_WIDTH) + 80;
+        startX = (canvas.width - (laneCount * LANE_WIDTH)) / 2;
+
+        laneXOffsets = [];
+        for (let i = 0; i < laneCount; i++) {
+            laneXOffsets.push(startX + (i * LANE_WIDTH));
+        }
+
+        // 3. 영문/한글 하이브리드 키 맵핑 데이터 가공
+        keyMap = {};
+        for (let i = 0; i < laneCount; i++) {
+            const engKey = parsedKeys[i];
+            keyMap[engKey] = i;
+            if (KOR_KEY_MAP[engKey]) {
+                keyMap[KOR_KEY_MAP[engKey]] = i; // 한글 입력 상태 완벽 지원
+            }
+        }
+
+        // 4. 컬러 및 실시간 조작 텍스트 라벨 제작
+        keyColors = [];
+        for (let i = 0; i < laneCount; i++) {
+            keyColors.push(COLOR_PALETTE[i % COLOR_PALETTE.length]);
+        }
+        activeKeyLabels = "⌨️ 조작 키: " + parsedKeys.map(k => k.toUpperCase()).join('   ');
+        topInfo.textContent = activeKeyLabels;
+
+        // 메모리 배열 공간 할당
+        keyStates = Array(laneCount).fill(false);
+        hitEffects = Array(laneCount).fill(0);
+    }
+
+    // --- 음악 로드 처리 스케줄러 ---
+    function setupAudioTrack() {
+        // 기존 오디오 자원 완벽 정지
+        bgm.pause();
+        bgm.currentTime = 0;
+
+        const sourceType = document.getElementById('bgmSource').value;
+        if (sourceType === 'url') {
+            const url = document.getElementById('bgmUrl').value;
+            bgm.src = url || "https://actions.google.com/sounds/v1/science_fiction/alien_breath.ogg";
+        } else {
+            const fileInput = document.getElementById('bgmFile');
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                bgm.src = URL.createObjectURL(file);
+            } else {
+                // 업로드 안 했을 시 fallback 사운드
+                bgm.src = "https://actions.google.com/sounds/v1/science_fiction/alien_breath.ogg";
+            }
+        }
+        bgm.loop = false; 
+    }
+
+    // --- 게임 시스템 제어 루프 구동 컨트롤러 ---
+    function startGame(difficulty) {
+        // 1. 유저 사양 커스텀 데이터 동적 파싱 엔진 적용
+        buildCustomEngine();
+
+        // 2. 사운드 트랙 교체 및 준비
+        setupAudioTrack();
+
+        // 3. 난이도 가변 수치 대입
+        if (difficulty === 'EASY') {
+            noteSpeed = 5; spawnInterval = 55;
+        } else if (difficulty === 'NORMAL') {
+            noteSpeed = 8; spawnInterval = 38;
+        } else if (difficulty === 'HARD') {
+            noteSpeed = 11; spawnInterval = 24;
+        } else if (difficulty === 'EXTREME') {
+            noteSpeed = 15; spawnInterval = 14;   
+        }
+
+        // 플레이 라이프 사이클 수치 완전 청소
+        score = 0; combo = 0; maxCombo = 0; hp = MAX_HP;
+        spawnedNotesCount = 0; processedNotesCount = 0;
+        notes = []; lastJudgment = ""; judgmentTimer = 0; spawnTimer = 0;
+        stats = { perfect: 0, great: 0, good: 0, bad: 0, miss: 0 };
+        
+        document.getElementById('startMenu').style.display = 'none';
+        document.getElementById('resultScreen').style.display = 'none';
+
+        gameState = 'PLAYING';
+
+        // 브라우저 정책 우회 플레이 호출
+        bgm.play().catch(e => {
+            console.log("오디오 자동 재생이 제한되어 브라우저 클릭 허용이 추가로 필요합니다.");
+        });
+
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        gameLoop();
+    }
+
+    function showMenu() {
+        bgm.pause();
+        bgm.currentTime = 0;
+        document.getElementById('resultScreen').style.display = 'none';
+        document.getElementById('startMenu').style.display = 'flex';
+        gameState = 'MENU';
+        topInfo.textContent = "커스텀 설정을 마치고 난이도를 선택해 시작하세요!";
+    }
+
+    function showResultWindow(isCompleted) {
+        gameState = isCompleted ? 'RESULT' : 'GAMEOVER';
+        bgm.pause(); // 결과 창 진입 시 재생 음악 즉각 중단
+
+        const baseCount = isCompleted ? TOTAL_NOTES : Math.max(1, processedNotesCount);
+        const getPercent = (val) => ((val / baseCount) * 100).toFixed(1) + '%';
+
+        document.getElementById('resScore').textContent = score.toLocaleString();
+        document.getElementById('resPerf').textContent = `${stats.perfect}개 (${getPercent(stats.perfect)})`;
+        document.getElementById('resGreat').textContent = `${stats.great}개 (${getPercent(stats.great)})`;
+        document.getElementById('resGood').textContent = `${stats.good}개 (${getPercent(stats.good)})`;
+        document.getElementById('resBad').textContent = `${stats.bad}개 (${getPercent(stats.bad)})`;
+        document.getElementById('resMiss').textContent = `${stats.miss}개 (${getPercent(stats.miss)})`;
+        document.getElementById('resMaxCombo').textContent = `${maxCombo} COMBO`;
+
+        const titleEl = document.getElementById('resultTitle');
+        const rankEl = document.getElementById('resultRank');
+
+        if (isCompleted) {
+            titleEl.textContent = "STAGE CLEAR";
+            titleEl.style.color = "#38bdf8";
+
+            const accuracyScore = (stats.perfect * 100 + stats.great * 70 + stats.good * 40) / TOTAL_NOTES;
+            let rank = "F"; let rankColor = "#ef4444";
+
+            if (accuracyScore >= 90) { rank = "S"; rankColor = "#facc15"; }
+            else if (accuracyScore >= 75) { rank = "A"; rankColor = "#a78bfa"; }
+            else if (accuracyScore >= 55) { rank = "B"; rankColor = "#60a5fa"; }
+            else if (accuracyScore >= 35) { rank = "C"; rankColor = "#94a3b8"; }
+
+            rankEl.textContent = rank; rankEl.style.color = rankColor;
+        } else {
+            titleEl.textContent = "GAME OVER";
+            titleEl.style.color = "#ef4444";
+            rankEl.textContent = "F"; rankEl.style.color = "#ef4444";
+        }
+
+        document.getElementById('resultScreen').style.display = 'flex';
+    }
+
+    // --- 동적 노트 생성 처리 ---
+    function spawnNote() {
+        if (spawnedNotesCount >= TOTAL_NOTES) return;
+
+        const randomLane = Math.floor(Math.random() * laneCount);
+        notes.push({
+            lane: randomLane,
+            y: -NOTE_HEIGHT,
+            hit: false
+        });
+        spawnedNotesCount++;
+    }
+
+    // --- 키보드 입력 하이 레벨 이벤트 감지 엔진 ---
+    window.addEventListener('keydown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        const key = e.key.toLowerCase();
+        
+        if (keyMap[key] !== undefined) {
+            const lane = keyMap[key];
+            if (!keyStates[lane]) {
+                keyStates[lane] = true;
+                hitEffects[lane] = 8; 
+                checkHit(lane);
+            }
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (keyMap[key] !== undefined) {
+            const lane = keyMap[key];
+            keyStates[lane] = false;
+        }
+    });
+
+    // --- 판정 엔진 계산 영역 ---
+    function checkHit(lane) {
+        let targetNote = null;
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].lane === lane && !notes[i].hit) {
+                targetNote = notes[i];
+                break;
+            }
+        }
+
+        if (!targetNote) return;
+
+        const noteCenterY = targetNote.y + NOTE_HEIGHT / 2;
+        const distance = Math.abs(noteCenterY - JUDGMENT_LINE_Y);
+
+        if (distance <= 18) {
+            stats.perfect++; registerJudgment("PERFECT", "#4ade80", 1000, 2);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 35) {
+            stats.great++; registerJudgment("GREAT", "#60a5fa", 600, 1);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 55) {
+            stats.good++; registerJudgment("GOOD", "#facc15", 300, 0);
+            targetNote.hit = true; processedNotesCount++;
+        } else if (distance <= 75) {
+            stats.bad++; registerJudgment("BAD", "#f87171", 50, -8);
+            targetNote.hit = true; processedNotesCount++;
+        }
+    }
+
+    function registerJudgment(type, color, points, hpChange) {
+        lastJudgment = type;
+        judgmentColor = color;
+        judgmentTimer = 30; 
+        
+        if (type === "BAD" || type === "MISS") {
+            combo = 0;
+        } else {
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            score += points + (combo * 10);
+        }
+
+        hp += hpChange;
+        if (hp > MAX_HP) hp = MAX_HP;
+        if (hp <= 0) {
+            hp = 0;
+            showResultWindow(false); 
+        }
+    }
+
+    // --- 데이터 실시간 갱신 업데이트 루틴 ---
+    function update() {
+        if (gameState !== 'PLAYING') return;
+
+        // 총 노트 처리 완료 시 스테이지 클리어
+        if (processedNotesCount >= TOTAL_NOTES) {
+            showResultWindow(true); 
+            return;
+        }
+
+        // 노래가 먼저 끝나도 노트 생성/처리가 남았다면 지속하되, 싱크 기준 클리어 연출 확장 가능
+        spawnTimer++;
+        if (spawnTimer >= spawnInterval) {
+            spawnNote();
+            spawnTimer = 0;
+        }
+
+        for (let i = notes.length - 1; i >= 0; i--) {
+            if (!notes[i].hit) {
+                notes[i].y += noteSpeed;
+
+                if (notes[i].y > JUDGMENT_LINE_Y + 50) {
+                    stats.miss++;
+                    processedNotesCount++;
+                    registerJudgment("MISS", "#94a3b8", 0, -15);
+                    if (gameState !== 'PLAYING') return; 
+                    notes.splice(i, 1); 
+                }
+            } else {
+                notes.splice(i, 1);
+            }
+        }
+
+        if (judgmentTimer > 0) judgmentTimer--;
+        for (let i = 0; i < laneCount; i++) {
+            if (hitEffects[i] > 0) hitEffects[i]--;
+        }
+    }
+
+    // --- 가속 2D 캔버스 드로잉 렌더러 ---
+    function draw() {
+        if (gameState !== 'PLAYING' && gameState !== 'GAMEOVER' && gameState !== 'RESULT') return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. 레인 가이드 및 다이내믹 배경 백판
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+        ctx.fillRect(startX, 0, laneCount * LANE_WIDTH, canvas.height);
+
+        ctx.strokeStyle = '#27272a';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= laneCount; i++) {
+            ctx.beginPath();
+            ctx.moveTo(startX + i * LANE_WIDTH, 0);
+            ctx.lineTo(startX + i * LANE_WIDTH, canvas.height);
+            ctx.stroke();
+        }
+
+        // 2. 키 타건 실시간 레이저 백 빔 연출
+        for (let i = 0; i < laneCount; i++) {
+            if (keyStates[i]) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+                ctx.fillRect(laneXOffsets[i], 0, LANE_WIDTH, canvas.height);
+            }
+            if (hitEffects[i] > 0) {
+                let gradient = ctx.createLinearGradient(0, JUDGMENT_LINE_Y - 80, 0, JUDGMENT_LINE_Y + 10);
+                gradient.addColorStop(0, 'transparent');
+                gradient.addColorStop(1, keyColors[i]);
+                ctx.fillStyle = gradient;
+                ctx.globalAlpha = hitEffects[i] / 8;
+                ctx.fillRect(laneXOffsets[i], JUDGMENT_LINE_Y - 80, LANE_WIDTH, 90);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // 3. 판정선 바 가이드
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(startX, JUDGMENT_LINE_Y);
+        ctx.lineTo(startX + (laneCount * LANE_WIDTH), JUDGMENT_LINE_Y);
+        ctx.stroke();
+
+        // 4. 낙하형 건반 노트 빌더
+        for (let note of notes) {
+            ctx.fillStyle = keyColors[note.lane];
+            ctx.beginPath();
+            ctx.roundRect(laneXOffsets[note.lane] + 4, note.y, LANE_WIDTH - 8, NOTE_HEIGHT, 5);
+            ctx.fill();
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 0.3;
+            ctx.fillRect(laneXOffsets[note.lane] + 8, note.y + 3, LANE_WIDTH - 16, 4);
+            ctx.globalAlpha = 1.0;
+        }
+
+        // 5. HP 인터페이스 바 내부 레이아웃 고정 연동
+        const hpBarWidth = laneCount * LANE_WIDTH;
+        const hpBarHeight = 10;
+        const hpBarX = startX;
+        const hpBarY = 60;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(hpBarX, hpBarY, hpBarWidth, hpBarHeight, 5);
+        ctx.fill();
+
+        let hpColor = '#10b981';
+        if (hp < 30) hpColor = '#ef4444';
+        else if (hp < 60) hpColor = '#f59e0b';
+
+        ctx.fillStyle = hpColor;
+        ctx.beginPath();
+        const currentHpWidth = (hp / MAX_HP) * hpBarWidth;
+        if (currentHpWidth > 0) {
+            ctx.roundRect(hpBarX, hpBarY, currentHpWidth, hpBarHeight, 5);
+            ctx.fill();
+        }
+
+        // 6. 상태 점수 및 진척도 HUD 텍스트 출력
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(score.toLocaleString(), canvas.width / 2, 40);
+
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'right';
+        ctx.fillText(`노트 진행: ${processedNotesCount}/${TOTAL_NOTES}`, startX + hpBarWidth, 90);
+        ctx.textAlign = 'center';
+
+        // 7. 판정 단어 및 콤보 팝업 드로잉
+        if (judgmentTimer > 0) {
+            ctx.font = 'bold 30px sans-serif';
+            ctx.fillStyle = judgmentColor;
+            ctx.fillText(lastJudgment, canvas.width / 2, 260);
+
+            if (combo > 0) {
+                ctx.font = 'bold 24px sans-serif';
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillText(`${combo} COMBO`, canvas.width / 2, 304);
+            }
+        }
+    }
+
+    // --- 메인 애니메이션 스케줄링 드라이버 루프 ---
+    function gameLoop() {
+        update();
+        draw();
+        if (gameState === 'PLAYING') {
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+    }
+</script>
+</body>
+</html>
